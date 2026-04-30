@@ -1,0 +1,208 @@
+{
+  "name": "Simple Test Case Generator",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "9cdc3549-053a-481d-8798-f640bd6f8b00",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "requirement",
+              "name": "requirement",
+              "value": "Project: Login Module\n\nRequirements:\n\n1. User should be able to login using email and password.\n2. Email must be in valid format (example@domain.com).\n3. Password must be at least 8 characters long.\n4. User should see an error message for invalid credentials.\n5. After 5 failed login attempts, account should be locked.\n6. User should be able to reset password using OTP.\n7. OTP should expire in 5 minutes.\n8. Successful login should redirect user to dashboard.\n9. Session should expire after 15 minutes of inactivity.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f28fd1fb-03a1-4b97-93fd-a963f1033430",
+      "name": "Set Requirement",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        464,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 2
+      },
+      "id": "176fb116-6a4e-43b8-aa39-7c4f89dba4f0",
+      "name": "Wait 2 Seconds",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        688,
+        304
+      ],
+      "webhookId": "c05ff75b-d7b3-4a6f-9b2a-19d67ca2a09a"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a QA expert.\n\nGenerate test cases.\n\nRequirement:\n{{ $json.requirement }}\n\nSTRICT RULES:\n- Output ONLY rows (no explanation)\n- Do NOT include headings\n- Do NOT include sentences like \"Here are...\"\n- Each test case must be in ONE LINE\n- Use \"|\" as separator\n- Steps must be separated by \";\"\n\nFormat:\nTC_001 | Category | Scenario | Priority | Steps | Expected_Result\n\nGenerate exactly 5 test cases.",
+        "options": {}
+      },
+      "id": "5374ad28-f2ce-44fa-a707-5a8199ffa11c",
+      "name": "Generate Test Cases",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        912,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "model": "llama-3.1-8b-instant",
+        "options": {
+          "maxTokensToSample": 500,
+          "temperature": 0.5
+        }
+      },
+      "id": "701169e4-c0c4-4a92-b9f3-376544a88f86",
+      "name": "Groq Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        984,
+        528
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "vcRMxkZ2kDfYHIQN",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "let raw = $input.first().json.output;\n\n// Remove unwanted text\nraw = raw.replace(/Here are.*?:/i, \"\");\nraw = raw.replace(/TC_ID.*Expected_Result/i, \"\");\n\n// Remove line breaks inside rows and clean text\nconst cleaned = raw.replace(/\\n\\s+/g, \" \");\n\n// Split rows\nconst lines = cleaned.split(\"\\n\").filter(l => l.trim() && l.includes(\"|\"));\n\nconst result = lines.map(line => {\n  const parts = line.split(\"|\").map(p => p.trim());\n\n  return {\n    TC_ID: parts[0] || \"\",\n    Category: parts[1] || \"\",\n    Scenario: parts[2] || \"\",\n    Priority: parts[3] || \"\",\n    Steps: parts[4] || \"\",\n    Expected_Result: parts[5] || \"\"\n  };\n});\n\nreturn result;"
+      },
+      "id": "0d2fd2ea-992d-4420-b19e-833c18adef51",
+      "name": "Parse Test Cases",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1264,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "xlsx",
+        "options": {
+          "fileName": "Test_Cases.xlsx",
+          "headerRow": true,
+          "sheetName": "Test Cases"
+        }
+      },
+      "id": "635f3c3a-5ca8-4981-8f21-9786379b19b9",
+      "name": "Export to Excel",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1488,
+        304
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Set Requirement",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Requirement": {
+      "main": [
+        [
+          {
+            "node": "Wait 2 Seconds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 2 Seconds": {
+      "main": [
+        [
+          {
+            "node": "Generate Test Cases",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate Test Cases",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Test Cases": {
+      "main": [
+        [
+          {
+            "node": "Parse Test Cases",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Test Cases": {
+      "main": [
+        [
+          {
+            "node": "Export to Excel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Export to Excel": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "e14e0811-3fb2-45be-bc50-8157b5c13471",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d5310112e5dff07f8eb59ae3fe24edce672b584d5af448ab2673ff786cd74fc0"
+  },
+  "id": "HUv36GCYlqo1ev9G",
+  "tags": []
+}
